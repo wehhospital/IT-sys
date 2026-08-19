@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>التذاكر والتاسكات - المستشفى الوطني للعيون</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <i class="fa-solid fa-hospital-user fa-2x"></i>
+            <div>
+                <h1>المستشفى الوطني للعيون</h1>
+                <p>نظام إدارة التذاكر والبونص للـ IT</p>
+            </div>
+        </div>
+
+        <div class="nav-tabs-menu">
+            <a href="index.html" class="nav-tab-btn active"><i class="fa-solid fa-ticket"></i> التذاكر والتاسكات</a>
+            <a href="logs.html" class="nav-tab-btn"><i class="fa-solid fa-history"></i> سجل الحركات والصيانة</a>
+            <a href="audit.html" class="nav-tab-btn admin-only"><i class="fa-solid fa-clock-rotate-left"></i> سجل الأحداث (Audit Log)</a>
+            <a href="leaderboard.html" class="nav-tab-btn"><i class="fa-solid fa-trophy"></i> البونص والإحصائيات 🏆</a>
+        </div>
+
+        <div class="user-panel">
+            <a href="users.html" class="btn btn-sm btn-warning admin-only"><i class="fa-solid fa-users-gear"></i> إدارة الموظفين</a>
+            <div class="notif-bell-wrapper" onclick="toggleNotifDropdown(event)">
+                <i class="fa-solid fa-bell"></i>
+                <span class="notif-badge" id="notifCount">0</span>
+                <div class="notif-dropdown" id="notifDropdown">
+                    <div class="notif-header">
+                        <span>الإشعارات والتنبيهات</span>
+                        <small onclick="clearNotifications()" style="color:red; cursor:pointer;">مسح الكل</small>
+                    </div>
+                    <div id="notifItemsContainer"></div>
+                </div>
+            </div>
+            <div style="font-size:13px; text-align:left;">
+                <span id="currentUserNameDisplay" style="font-weight:bold;">-</span>
+                <button onclick="handleLogout()" class="btn-logout" style="margin-right:8px;"><i class="fa-solid fa-power-off"></i> خروج</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div><div class="stat-number" id="statAllTickets">0</div><div class="stat-label">إجمالي التاسكات والتذاكر</div></div>
+                <i class="fa-solid fa-clipboard-list stat-icon" style="color:#0d6efd;"></i>
+            </div>
+            <div class="stat-card warning">
+                <div><div class="stat-number" id="statPendingTickets">0</div><div class="stat-label">تاسكات قيد التنفيذ</div></div>
+                <i class="fa-solid fa-spinner stat-icon" style="color:#ffc107;"></i>
+            </div>
+            <div class="stat-card danger">
+                <div><div class="stat-number" id="statUrgentTickets">0</div><div class="stat-label">تاسكات عاجلة جداً</div></div>
+                <i class="fa-solid fa-triangle-exclamation stat-icon" style="color:#dc3545;"></i>
+            </div>
+            <div class="stat-card success">
+                <div><div class="stat-number" id="statCompletedTickets">0</div><div class="stat-label">تاسكات تم حلها</div></div>
+                <i class="fa-solid fa-circle-check stat-icon" style="color:#198754;"></i>
+            </div>
+        </div>
+
+        <div class="print-only print-header">
+            <div class="print-header-top">
+                <div class="print-logo">
+                    <h2>المستشفى الوطني للعيون</h2>
+                    <p>إدارة تكنولوجيا المعلومات (IT Department)</p>
+                </div>
+                <div class="print-title-box">
+                    <h3>تقرير التذاكر والتاسكات الرسمية</h3>
+                    <p>تاريخ الاستخراج: <span class="printDateStr"></span></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h2><i class="fa-solid fa-list-check"></i> قائمة التاسكات وبلاغات الصيانة</h2>
+                <div style="display:flex; gap: 8px;">
+                    <button class="btn btn-primary admin-only" onclick="openModal('createTicketModal')"><i class="fa-solid fa-plus"></i> إنشاء تاسك جديد</button>
+                    <button class="btn btn-success btn-sm" onclick="exportTicketsExcel()"><i class="fa-solid fa-file-excel"></i> تصدير Excel (.xlsx)</button>
+                    <button onclick="triggerTicketsPrint()" class="btn btn-sm btn-secondary"><i class="fa-solid fa-print"></i> طباعة تقرير رسمى</button>
+                </div>
+            </div>
+
+            <div class="filter-bar">
+                <input type="text" id="ticketSearchInput" placeholder="🔍 بحث باسم التاسك، الفرع، العيادة..." oninput="renderTickets()">
+                <select id="filterBranch" onchange="renderTickets()">
+                    <option value="">كل الفروع</option>
+                    <option value="فرع الثورة">فرع الثورة</option>
+                    <option value="فرع الحجاز">فرع الحجاز</option>
+                    <option value="فرع الغردقة">فرع الغردقة</option>
+                </select>
+                <select id="filterPriority" onchange="renderTickets()">
+                    <option value="">كل الأولويات</option>
+                    <option value="عاجل">🔴 عاجل جداً</option>
+                    <option value="مرتفع">🟠 مرتفع</option>
+                    <option value="عادي">🔵 عادي</option>
+                </select>
+                <select id="filterStatus" onchange="renderTickets()">
+                    <option value="">كل الحالات</option>
+                    <option value="جديد">جديد</option>
+                    <option value="قيد التنفيذ">قيد التنفيذ</option>
+                    <option value="تم الحل">تم الحل</option>
+                </select>
+            </div>
+
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#ID</th>
+                            <th>عنوان التاسك / الطلب</th>
+                            <th>الأولوية</th>
+                            <th>الفرع - المكان</th>
+                            <th>المكلفين (Assign)</th>
+                            <th>الحالة</th>
+                            <th>التاريخ</th>
+                            <th class="no-print">إجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ticketsTableBody"></tbody>
+                </table>
+            </div>
+
+            <div class="print-only print-footer">
+                <div class="signatures-grid">
+                    <div class="sig-item"><p>اعتماد / مدير قسم الـ IT</p><div class="sig-line"></div></div>
+                </div>
+                <p class="print-system-note">تم استخراج هذا التقرير آلياً من نظام إدارة الـ IT - المستشفى الوطني للعيون</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: CREATE TICKET -->
+    <div class="modal" id="createTicketModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-plus-circle"></i> إنشاء تاسك / بلاغ جديد</h3>
+                <button class="close-modal" onclick="closeModal('createTicketModal')">&times;</button>
+            </div>
+            <form id="ticketForm" onsubmit="handleSaveTicket(event)">
+                <div class="form-group">
+                    <label>عنوان التاسك / الطلب <span style="color:red">*</span></label>
+                    <input type="text" id="ticketTitle" class="form-control" placeholder="مثال: عطل طابعة عيادة 2" style="width:100%;" required>
+                </div>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom:12px;">
+                    <div>
+                        <label>الفرع <span style="color:red">*</span></label>
+                        <select id="ticketBranch" class="form-control" style="width:100%;" onchange="updateTicketFloors()" required>
+                            <option value="">اختر الفرع...</option>
+                            <option value="فرع الثورة">فرع الثورة</option>
+                            <option value="فرع الحجاز">فرع الحجاز</option>
+                            <option value="فرع الغردقة">فرع الغردقة</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>الدور</label>
+                        <select id="ticketFloor" class="form-control" style="width:100%;" disabled>
+                            <option value="">اختر الفرع أولاً...</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom:12px;">
+                    <div>
+                        <label>المكان / العيادة</label>
+                        <input type="text" id="ticketClinic" class="form-control" placeholder="عيادة 3" style="width:100%;">
+                    </div>
+                    <div>
+                        <label>الأولوية <span style="color:red">*</span></label>
+                        <select id="ticketPriority" class="form-control" style="width:100%;" required>
+                            <option value="عادي">🔵 عادي</option>
+                            <option value="مرتفع">🟠 مرتفع</option>
+                            <option value="عاجل">🔴 عاجل جداً</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="margin-bottom:12px;">
+                    <label style="display:block; margin-bottom:5px;">تكليف المهندسين (Assign To):</label>
+                    <div class="engineer-checkboxes" id="assignEngineersContainer"></div>
+                </div>
+                <div style="margin-bottom:15px;">
+                    <label>الملاحظات والتفاصيل</label>
+                    <textarea id="ticketNotes" class="form-control" rows="2" style="width:100%;"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;"><i class="fa-solid fa-paper-plane"></i> إرسال وتكليف التاسك</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: VIEW DETAILS -->
+    <div class="modal" id="viewTicketModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="viewTicketHeaderTitle">تفاصيل التاسك</h3>
+                <button class="close-modal" onclick="closeModal('viewTicketModal')">&times;</button>
+            </div>
+            <div id="viewTicketBody"></div>
+            <hr style="margin: 15px 0;">
+            <h4><i class="fa-solid fa-comments"></i> التعليقات والتحديثات</h4>
+            <div class="comments-list" id="ticketCommentsList"></div>
+            <div style="margin-top:10px; display:flex; gap:8px;">
+                <input type="text" id="newCommentInput" class="form-control" placeholder="اكتب تحديثاً..." style="flex:1;">
+                <button class="btn btn-primary btn-sm" onclick="addTicketComment()"><i class="fa-solid fa-reply"></i> رد</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="shared.js"></script>
+    <script>
+        let currentViewingTicketId = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderAssignCheckboxes();
+            renderTickets();
+        });
+
+        function renderAssignCheckboxes() {
+            const container = document.getElementById('assignEngineersContainer');
+            if(container) {
+                container.innerHTML = users.map(u => `
+                    <label><input type="checkbox" name="assignedEngineer" value="${u.name}"> ${u.name}</label>
+                `).join('');
+            }
+        }
+
+        function updateTicketFloors() {
+            const branch = document.getElementById('ticketBranch').value;
+            const floorSelect = document.getElementById('ticketFloor');
+            floorSelect.innerHTML = '<option value="">اختر الدور...</option>';
+            if(branch && BRANCH_FLOORS[branch]) {
+                BRANCH_FLOORS[branch].forEach(f => {
+                    const opt = document.createElement('option');
+                    opt.value = f; opt.textContent = f;
+                    floorSelect.appendChild(opt);
+                });
+                floorSelect.disabled = false;
+            } else { floorSelect.disabled = true; }
+        }
+
+        function handleSaveTicket(e) {
+            e.preventDefault();
+            playSuccessSound();
+
+            const selected = Array.from(document.querySelectorAll('input[name="assignedEngineer"]:checked')).map(cb => cb.value);
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+            const newTicket = {
+                id: Date.now(),
+                title: document.getElementById('ticketTitle').value,
+                branch: document.getElementById('ticketBranch').value,
+                floor: document.getElementById('ticketFloor').value || '',
+                clinic: document.getElementById('ticketClinic').value || '',
+                priority: document.getElementById('ticketPriority').value,
+                status: 'جديد',
+                assignedTo: selected.length > 0 ? selected : ['غير محدد'],
+                createdBy: currentUser.name,
+                notes: document.getElementById('ticketNotes').value || '',
+                createdAt: dateStr,
+                comments: []
+            };
+
+            tickets.unshift(newTicket);
+            localStorage.setItem('hospital_it_tickets_v3', JSON.stringify(tickets));
+
+            logSystemActivity('إنشاء تاسك جديد', `قام بإنشاء تاسك: "${newTicket.title}" بتكليف (${newTicket.assignedTo.join('، ')})`);
+
+            selected.forEach(eng => {
+                addNotification(eng, `📢 تم تكليفك بتاسك جديد: "${newTicket.title}" (${newTicket.branch})`);
+            });
+
+            closeModal('createTicketModal');
+            document.getElementById('ticketForm').reset();
+            renderTickets();
+            Swal.fire({ icon: 'success', title: 'تم التكليف بنجاح', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
+        }
+
+        function renderTickets() {
+            const tbody = document.getElementById('ticketsTableBody');
+            const search = document.getElementById('ticketSearchInput').value.toLowerCase();
+            const branch = document.getElementById('filterBranch').value;
+            const priority = document.getElementById('filterPriority').value;
+            const status = document.getElementById('filterStatus').value;
+
+            let filtered = tickets.filter(t => {
+                const matchSearch = t.title.toLowerCase().includes(search) || t.branch.toLowerCase().includes(search) || (t.clinic && t.clinic.toLowerCase().includes(search));
+                const matchBranch = !branch || t.branch === branch;
+                const matchPriority = !priority || t.priority === priority;
+                const matchStatus = !status || t.status === status;
+                return matchSearch && matchBranch && matchPriority && matchStatus;
+            });
+
+            document.getElementById('statAllTickets').innerText = tickets.length;
+            document.getElementById('statPendingTickets').innerText = tickets.filter(t => t.status === 'قيد التنفيذ' || t.status === 'جديد').length;
+            document.getElementById('statUrgentTickets').innerText = tickets.filter(t => t.priority === 'عاجل' && t.status !== 'تم الحل').length;
+            document.getElementById('statCompletedTickets').innerText = tickets.filter(t => t.status === 'تم الحل').length;
+
+            if(filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:25px; color:#888;">لا توجد تاسكات</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(t => `
+                <tr>
+                    <td><strong>#${t.id.toString().slice(-4)}</strong></td>
+                    <td><strong>${t.title}</strong></td>
+                    <td><span class="badge badge-priority-${t.priority}">${t.priority}</span></td>
+                    <td><span class="badge badge-branch">${t.branch}</span> ${t.floor ? '(' + t.floor + ')' : ''} ${t.clinic ? '- ' + t.clinic : ''}</td>
+                    <td><div class="assigned-users">${t.assignedTo.map(u => `<span class="user-tag">${u}</span>`).join('')}</div></td>
+                    <td>
+                        <select onchange="updateTicketStatus(${t.id}, this.value)" class="btn-sm" style="border:1px solid #ccc; border-radius:4px; font-weight:bold;">
+                            <option value="جديد" ${t.status === 'جديد' ? 'selected' : ''}>جديد</option>
+                            <option value="قيد التنفيذ" ${t.status === 'قيد التنفيذ' ? 'selected' : ''}>قيد التنفيذ</option>
+                            <option value="تم الحل" ${t.status === 'تم الحل' ? 'selected' : ''}>تم الحل</option>
+                        </select>
+                    </td>
+                    <td><small style="color:#666">${t.createdAt}</small></td>
+                    <td class="no-print">
+                        <button class="btn btn-sm btn-primary" onclick="viewTicketDetails(${t.id})"><i class="fa-solid fa-eye"></i></button>
+                        ${currentUser.role === 'ADMIN' ? `<button class="btn btn-sm btn-danger" onclick="deleteTicket(${t.id})"><i class="fa-solid fa-trash"></i></button>` : ''}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function updateTicketStatus(id, newStatus) {
+            const ticket = tickets.find(t => t.id === id);
+            if(ticket) {
+                ticket.status = newStatus;
+                localStorage.setItem('hospital_it_tickets_v3', JSON.stringify(tickets));
+                logSystemActivity('تغيير حالة تاسك', `قام بتغيير حالة التاسك "${ticket.title}" إلى (${newStatus})`);
+                if(newStatus === 'تم الحل') addNotification('ADMIN', `✅ قام م. ${currentUser.name} بإنهاء التاسك: "${ticket.title}"`);
+                renderTickets();
+                Swal.fire({ icon: 'success', title: 'تم تحديث حالة التاسك', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+            }
+        }
+
+        function deleteTicket(id) {
+            const t = tickets.find(x => x.id === id);
+            Swal.fire({ title: 'حذف التاسك؟', icon: 'warning', showCancelButton: true, confirmColor: '#dc3545', confirmButtonText: 'احذف' }).then(res => {
+                if(res.isConfirmed) {
+                    if(t) logSystemActivity('حذف تاسك', `قام بحذف التاسك: "${t.title}"`);
+                    tickets = tickets.filter(x => x.id !== id);
+                    localStorage.setItem('hospital_it_tickets_v3', JSON.stringify(tickets));
+                    renderTickets();
+                }
+            });
+        }
+
+        function viewTicketDetails(id) {
+            const t = tickets.find(x => x.id === id);
+            if(!t) return;
+            currentViewingTicketId = id;
+            document.getElementById('viewTicketHeaderTitle').innerText = `تاسك #${t.id.toString().slice(-4)}: ${t.title}`;
+            document.getElementById('viewTicketBody').innerHTML = `
+                <p><strong>الفرع والمكان:</strong> ${t.branch} ${t.floor ? '- ' + t.floor : ''} ${t.clinic ? '- ' + t.clinic : ''}</p>
+                <p><strong>الأولوية:</strong> ${t.priority} | <strong>الحالة:</strong> ${t.status}</p>
+                <p><strong>المكلفين:</strong> ${t.assignedTo.join('، ')}</p>
+                <p style="margin-top:8px; background:#f0f4f8; padding:8px; border-radius:6px;"><strong>الملاحظات:</strong> ${t.notes || 'لا يوجد'}</p>
+            `;
+            renderComments(t);
+            openModal('viewTicketModal');
+        }
+
+        function renderComments(t) {
+            const c = document.getElementById('ticketCommentsList');
+            if(!t.comments || t.comments.length === 0) { c.innerHTML = `<p style="color:#888; font-size:12px; text-align:center;">لا توجد تعليقات</p>`; return; }
+            c.innerHTML = t.comments.map(item => `
+                <div class="comment-item"><div class="comment-header"><span>${item.author}</span><small style="color:#888;">${item.time}</small></div><div>${item.text}</div></div>
+            `).join('');
+        }
+
+        function addTicketComment() {
+            const input = document.getElementById('newCommentInput');
+            const text = input.value.trim();
+            if(!text || !currentViewingTicketId) return;
+            const t = tickets.find(x => x.id === currentViewingTicketId);
+            if(t) {
+                if(!t.comments) t.comments = [];
+                t.comments.push({ author: currentUser.name, text, time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) });
+                localStorage.setItem('hospital_it_tickets_v3', JSON.stringify(tickets));
+                input.value = ''; renderComments(t);
+            }
+        }
+
+        function triggerTicketsPrint() {
+            if(tickets.length === 0) return Swal.fire('تنبيه', 'لا توجد بيانات!', 'info');
+            const dateStr = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+            document.querySelectorAll('.printDateStr').forEach(el => el.innerText = dateStr);
+            window.print();
+        }
+
+        function exportTicketsExcel() {
+            if(tickets.length === 0) return Swal.fire('تنبيه', 'لا توجد بيانات!', 'info');
+            const data = tickets.map(t => ({ "ID": t.id, "العنوان": t.title, "الفرع": t.branch, "المكان": `${t.floor} - ${t.clinic}`, "الأولوية": t.priority, "الحالة": t.status, "المكلفين": t.assignedTo.join('، '), "التاريخ": t.createdAt }));
+            const ws = XLSX.utils.json_to_sheet(data); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "تذاكر IT");
+            XLSX.writeFile(wb, `تذاكر_IT_${new Date().toISOString().slice(0,10)}.xlsx`);
+        }
+    </script>
+</body>
+</html>

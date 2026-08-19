@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إدارة الموظفين - المستشفى الوطني للعيون</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <i class="fa-solid fa-hospital-user fa-2x"></i>
+            <div><h1>المستشفى الوطني للعيون</h1><p>نظام إدارة التذاكر والبونص للـ IT</p></div>
+        </div>
+        <div class="nav-tabs-menu">
+            <a href="index.html" class="nav-tab-btn"><i class="fa-solid fa-ticket"></i> التذاكر والتاسكات</a>
+            <a href="logs.html" class="nav-tab-btn"><i class="fa-solid fa-history"></i> سجل الحركات والصيانة</a>
+            <a href="audit.html" class="nav-tab-btn admin-only"><i class="fa-solid fa-clock-rotate-left"></i> سجل الأحداث (Audit Log)</a>
+            <a href="leaderboard.html" class="nav-tab-btn"><i class="fa-solid fa-trophy"></i> البونص والإحصائيات 🏆</a>
+        </div>
+        <div class="user-panel">
+            <a href="users.html" class="btn btn-sm btn-warning admin-only active"><i class="fa-solid fa-users-gear"></i> إدارة الموظفين</a>
+            <div class="notif-bell-wrapper" onclick="toggleNotifDropdown(event)">
+                <i class="fa-solid fa-bell"></i><span class="notif-badge" id="notifCount">0</span>
+                <div class="notif-dropdown" id="notifDropdown">
+                    <div class="notif-header"><span>الإشعارات</span><small onclick="clearNotifications()" style="color:red; cursor:pointer;">مسح</small></div>
+                    <div id="notifItemsContainer"></div>
+                </div>
+            </div>
+            <div style="font-size:13px;"><span id="currentUserNameDisplay" style="font-weight:bold;">-</span><button onclick="handleLogout()" class="btn-logout" style="margin-right:8px;"><i class="fa-solid fa-power-off"></i> خروج</button></div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="card">
+            <div class="card-header">
+                <h2><i class="fa-solid fa-users-gear"></i> إدارة الموظفين والمستخدمين</h2>
+                <button class="btn btn-primary btn-sm" onclick="openAddEditUserModal()"><i class="fa-solid fa-user-plus"></i> إضافة موظف جديد</button>
+            </div>
+
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>الاسم الكامل</th>
+                            <th>اسم المستخدم (Username)</th>
+                            <th>كلمة المرور</th>
+                            <th>الصلاحية</th>
+                            <th>إجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL ADD EDIT USER -->
+    <div class="modal" id="editUserModal">
+        <div class="modal-content" style="max-width:450px;">
+            <div class="modal-header">
+                <h3 id="userFormTitle">إضافة موظف جديد</h3>
+                <button class="close-modal" onclick="closeModal('editUserModal')">&times;</button>
+            </div>
+            <form id="userEditForm" onsubmit="handleSaveUser(event)">
+                <input type="hidden" id="editUserId">
+                <div class="form-group">
+                    <label>الاسم الكامل <span style="color:red">*</span></label>
+                    <input type="text" id="userNameInput" class="form-control" style="width:100%;" placeholder="مثال: أحمد علي" required>
+                </div>
+                <div class="form-group">
+                    <label>اسم المستخدم (Username) <span style="color:red">*</span></label>
+                    <input type="text" id="userUsernameInput" class="form-control" style="width:100%;" placeholder="مثال: ahmed" required>
+                </div>
+                <div class="form-group">
+                    <label>كلمة المرور <span style="color:red">*</span></label>
+                    <input type="text" id="userPassInput" class="form-control" style="width:100%;" required>
+                </div>
+                <div class="form-group">
+                    <label>الصلاحية <span style="color:red">*</span></label>
+                    <select id="userRoleInput" class="form-control" style="width:100%;" required>
+                        <option value="STAFF">مهندس IT (Staff)</option>
+                        <option value="ADMIN">مدير نظام (Admin)</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; margin-top:10px;"><i class="fa-solid fa-save"></i> حفظ البيانات</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="shared.js"></script>
+    <script>
+        if (currentUser && currentUser.role !== 'ADMIN') {
+            window.location.href = 'index.html';
+        }
+
+        document.addEventListener('DOMContentLoaded', renderUsersTable);
+
+        function renderUsersTable() {
+            const tbody = document.getElementById('usersTableBody');
+            tbody.innerHTML = users.map(u => `
+                <tr>
+                    <td><strong>${u.name}</strong></td>
+                    <td><code>${u.username}</code></td>
+                    <td><code>${u.pass}</code></td>
+                    <td><span class="badge ${u.role === 'ADMIN' ? 'badge-priority-مرتفع' : 'badge-info'}">${u.role === 'ADMIN' ? 'مدير نظام' : 'مهندس IT'}</span></td>
+                    <td>
+                        <button class="btn btn-sm btn-primary" onclick="openAddEditUserModal(${u.id})"><i class="fa-solid fa-pen"></i></button>
+                        ${u.username !== 'admin' ? `<button class="btn btn-sm btn-danger" onclick="deleteUser(${u.id})"><i class="fa-solid fa-trash"></i></button>` : ''}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function openAddEditUserModal(userId = null) {
+            const form = document.getElementById('userEditForm');
+            form.reset();
+            document.getElementById('editUserId').value = '';
+
+            if(userId) {
+                const u = users.find(x => x.id === userId);
+                if(u) {
+                    document.getElementById('userFormTitle').innerText = 'تعديل بيانات الموظف';
+                    document.getElementById('editUserId').value = u.id;
+                    document.getElementById('userNameInput').value = u.name;
+                    document.getElementById('userUsernameInput').value = u.username;
+                    document.getElementById('userPassInput').value = u.pass;
+                    document.getElementById('userRoleInput').value = u.role;
+                }
+            } else {
+                document.getElementById('userFormTitle').innerText = 'إضافة موظف جديد';
+            }
+            openModal('editUserModal');
+        }
+
+        function handleSaveUser(e) {
+            e.preventDefault();
+            const editId = document.getElementById('editUserId').value;
+            const name = document.getElementById('userNameInput').value.trim();
+            const username = document.getElementById('userUsernameInput').value.trim().toLowerCase();
+            const pass = document.getElementById('userPassInput').value;
+            const role = document.getElementById('userRoleInput').value;
+
+            const duplicate = users.find(u => u.username.toLowerCase() === username && u.id != editId);
+            if(duplicate) return Swal.fire('تنبيه', 'اسم المستخدم هذا مستخدم بالفعل!', 'warning');
+
+            if(editId) {
+                const u = users.find(x => x.id == editId);
+                if(u) { u.name = name; u.username = username; u.pass = pass; u.role = role; }
+                logSystemActivity('تعديل موظف', `قام بتعديل بيانات الموظف: (${name})`);
+            } else {
+                users.push({ id: Date.now(), name, username, pass, role });
+                logSystemActivity('إضافة موظف جديد', `قام بإضافة الموظف الجديد: (${name})`);
+            }
+
+            localStorage.setItem('hospital_it_users_v1', JSON.stringify(users));
+            renderUsersTable();
+            closeModal('editUserModal');
+            Swal.fire({ icon: 'success', title: 'تم الحفظ بنجاح', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+        }
+
+        function deleteUser(id) {
+            const u = users.find(x => x.id === id);
+            Swal.fire({ title: 'حذف الموظف؟', icon: 'warning', showCancelButton: true, confirmColor: '#dc3545', confirmButtonText: 'احذف' }).then(res => {
+                if(res.isConfirmed) {
+                    if(u) logSystemActivity('حذف موظف', `قام بحذف الموظف: (${u.name})`);
+                    users = users.filter(x => x.id !== id);
+                    localStorage.setItem('hospital_it_users_v1', JSON.stringify(users));
+                    renderUsersTable();
+                }
+            });
+        }
+    </script>
+</body>
+</html>

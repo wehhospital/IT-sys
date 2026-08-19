@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تسجيل الدخول - نظام إدارة الـ IT</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body>
+    <div class="login-overlay">
+        <div class="login-card">
+            <i class="fa-solid fa-hospital-user logo-icon"></i>
+            <h2>المستشفى الوطني للعيون</h2>
+            <p>تسجيل الدخول لنظام إدارة الـ IT</p>
+            
+            <form onsubmit="handleLoginSubmit(event)">
+                <div class="form-group">
+                    <label style="text-align:right;">اسم المستخدم (Username)</label>
+                    <input type="text" id="loginUsername" class="form-control" style="width:100%;" placeholder="مثال: admin أو andrea" required>
+                </div>
+                <div class="form-group">
+                    <label style="text-align:right;">كلمة المرور</label>
+                    <input type="password" id="loginPassword" class="form-control" style="width:100%;" placeholder="أدخل كلمة المرور..." required>
+                    <small style="color:#888; font-size:11px; display:block; text-align:right; margin-top:4px;">
+                        * كلمة مرور المدير: <b>123456</b> | كلمة مرور المهندسين: <b>123</b>
+                    </small>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; margin-top:15px; font-size:15px;">
+                    <i class="fa-solid fa-right-to-bracket"></i> تسجيل الدخول
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script src="shared.js"></script>
+    <script>
+        function handleLoginSubmit(e) {
+            e.preventDefault();
+            const uInput = document.getElementById('loginUsername').value.trim().toLowerCase();
+            const pInput = document.getElementById('loginPassword').value;
+
+            const found = users.find(u => u.username.toLowerCase() === uInput && u.pass === pInput);
+            if (found) {
+                currentUser = { id: found.id, name: found.name, username: found.username, role: found.role };
+                localStorage.setItem('hospital_it_session', JSON.stringify(currentUser));
+                logSystemActivity('تسجيل دخول', 'قام بتسجيل الدخول للنظام بنجاح');
+                window.location.href = 'index.html';
+            } else {
+                Swal.fire('خطأ في الدخول', 'اسم المستخدم أو كلمة المرور غير صحيحة!', 'error');
+            }
+        }
+    </script>
+</body>
+</html>

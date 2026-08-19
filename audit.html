@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سجل الأحداث (Audit Log) - المستشفى الوطني للعيون</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <i class="fa-solid fa-hospital-user fa-2x"></i>
+            <div><h1>المستشفى الوطني للعيون</h1><p>نظام إدارة التذاكر والبونص للـ IT</p></div>
+        </div>
+        <div class="nav-tabs-menu">
+            <a href="index.html" class="nav-tab-btn"><i class="fa-solid fa-ticket"></i> التذاكر والتاسكات</a>
+            <a href="logs.html" class="nav-tab-btn"><i class="fa-solid fa-history"></i> سجل الحركات والصيانة</a>
+            <a href="audit.html" class="nav-tab-btn active admin-only"><i class="fa-solid fa-clock-rotate-left"></i> سجل الأحداث (Audit Log)</a>
+            <a href="leaderboard.html" class="nav-tab-btn"><i class="fa-solid fa-trophy"></i> البونص والإحصائيات 🏆</a>
+        </div>
+        <div class="user-panel">
+            <a href="users.html" class="btn btn-sm btn-warning admin-only"><i class="fa-solid fa-users-gear"></i> إدارة الموظفين</a>
+            <div class="notif-bell-wrapper" onclick="toggleNotifDropdown(event)">
+                <i class="fa-solid fa-bell"></i><span class="notif-badge" id="notifCount">0</span>
+                <div class="notif-dropdown" id="notifDropdown">
+                    <div class="notif-header"><span>الإشعارات</span><small onclick="clearNotifications()" style="color:red; cursor:pointer;">مسح</small></div>
+                    <div id="notifItemsContainer"></div>
+                </div>
+            </div>
+            <div style="font-size:13px;"><span id="currentUserNameDisplay" style="font-weight:bold;">-</span><button onclick="handleLogout()" class="btn-logout" style="margin-right:8px;"><i class="fa-solid fa-power-off"></i> خروج</button></div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="card">
+            <div class="card-header">
+                <h2><i class="fa-solid fa-clock-rotate-left"></i> سجل الأحداث والقرارات للنظام (Admin Audit Logs)</h2>
+                <button class="btn btn-sm btn-success" onclick="exportAuditLogsExcel()"><i class="fa-solid fa-file-excel"></i> تصدير سجل الأحداث (.xlsx)</button>
+            </div>
+
+            <div class="filter-bar">
+                <input type="text" id="auditSearchInput" placeholder="🔍 بحث في سجل الأحداث..." oninput="renderAuditLogs()">
+            </div>
+
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>الوقت والتاريخ</th>
+                            <th>المستخدم</th>
+                            <th>الصفة</th>
+                            <th>نوع الإجراء</th>
+                            <th>التفاصيل الكاملة</th>
+                        </tr>
+                    </thead>
+                    <tbody id="auditLogsTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="shared.js"></script>
+    <script>
+        if (currentUser && currentUser.role !== 'ADMIN') {
+            window.location.href = 'index.html';
+        }
+
+        document.addEventListener('DOMContentLoaded', renderAuditLogs);
+
+        function renderAuditLogs() {
+            const tbody = document.getElementById('auditLogsTableBody');
+            const term = document.getElementById('auditSearchInput').value.toLowerCase();
+            let filtered = systemAuditLogs.filter(a => a.user.toLowerCase().includes(term) || a.action.toLowerCase().includes(term) || a.details.toLowerCase().includes(term));
+
+            if (filtered.length === 0) { tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:20px; color:#888;">لا توجد أحداث مسجلة</td></tr>`; return; }
+
+            tbody.innerHTML = filtered.map(a => `
+                <tr>
+                    <td><small style="color:#666;">${a.time}</small></td>
+                    <td><strong>${a.user}</strong></td>
+                    <td><span class="badge ${a.role === 'مدير نظام' ? 'badge-priority-مرتفع' : 'badge-info'}">${a.role}</span></td>
+                    <td><span class="badge badge-branch">${a.action}</span></td>
+                    <td><small>${a.details}</small></td>
+                </tr>
+            `).join('');
+        }
+
+        function exportAuditLogsExcel() {
+            if(systemAuditLogs.length === 0) return Swal.fire('تنبيه', 'لا توجد أحداث!', 'info');
+            const data = systemAuditLogs.map(a => ({ "التاريخ والوقت": a.time, "المستخدم": a.user, "الصفة": a.role, "نوع الإجراء": a.action, "التفاصيل": a.details }));
+            const ws = XLSX.utils.json_to_sheet(data); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "سجل أحداث النظام");
+            XLSX.writeFile(wb, `سجل_أحداث_النظام_${new Date().toISOString().slice(0,10)}.xlsx`);
+        }
+    </script>
+</body>
+</html>

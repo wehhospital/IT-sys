@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>البونص والإحصائيات - المستشفى الوطني للعيون</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <i class="fa-solid fa-hospital-user fa-2x"></i>
+            <div><h1>المستشفى الوطني للعيون</h1><p>نظام إدارة التذاكر والبونص للـ IT</p></div>
+        </div>
+        <div class="nav-tabs-menu">
+            <a href="index.html" class="nav-tab-btn"><i class="fa-solid fa-ticket"></i> التذاكر والتاسكات</a>
+            <a href="logs.html" class="nav-tab-btn"><i class="fa-solid fa-history"></i> سجل الحركات والصيانة</a>
+            <a href="audit.html" class="nav-tab-btn admin-only"><i class="fa-solid fa-clock-rotate-left"></i> سجل الأحداث (Audit Log)</a>
+            <a href="leaderboard.html" class="nav-tab-btn active"><i class="fa-solid fa-trophy"></i> البونص والإحصائيات 🏆</a>
+        </div>
+        <div class="user-panel">
+            <a href="users.html" class="btn btn-sm btn-warning admin-only"><i class="fa-solid fa-users-gear"></i> إدارة الموظفين</a>
+            <div class="notif-bell-wrapper" onclick="toggleNotifDropdown(event)">
+                <i class="fa-solid fa-bell"></i><span class="notif-badge" id="notifCount">0</span>
+                <div class="notif-dropdown" id="notifDropdown">
+                    <div class="notif-header"><span>الإشعارات</span><small onclick="clearNotifications()" style="color:red; cursor:pointer;">مسح</small></div>
+                    <div id="notifItemsContainer"></div>
+                </div>
+            </div>
+            <div style="font-size:13px;"><span id="currentUserNameDisplay" style="font-weight:bold;">-</span><button onclick="handleLogout()" class="btn-logout" style="margin-right:8px;"><i class="fa-solid fa-power-off"></i> خروج</button></div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="leaderboard-card">
+            <h2 style="color:#0f4c81; margin-bottom:10px;"><i class="fa-solid fa-trophy" style="color:#ffd700;"></i> لوحة ترتيب الموظفين والبونص</h2>
+            <p style="font-size:13px; color:#555;">يتم حساب النقاط تلقائياً: (<b>10 نقاط</b> لكل تاسك تم حله + <b>5 نقاط</b> لكل حركة صيانة جديدة يتم تسجيلها).</p>
+        </div>
+
+        <div class="card">
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>الترتيب</th>
+                            <th>اسم المهندس / الفني</th>
+                            <th>التاسكات المنجزة (Completed)</th>
+                            <th>الحركات المسجلة (Logs)</th>
+                            <th>مجموع النقاط (Points)</th>
+                            <th>وسام التميز</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboardTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="shared.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', renderLeaderboard);
+
+        function renderLeaderboard() {
+            const tbody = document.getElementById('leaderboardTableBody');
+            if(!tbody) return;
+
+            const stats = users.map(u => {
+                const engName = u.name;
+                const completedTasks = tickets.filter(t => t.status === 'تم الحل' && t.assignedTo.includes(engName)).length;
+                const logsCount = logs.filter(l => l.engineer === engName).length;
+                const totalPoints = (completedTasks * 10) + (logsCount * 5);
+                return { engineer: engName, completedTasks, logsCount, totalPoints, role: u.role };
+            });
+
+            stats.sort((a, b) => b.totalPoints - a.totalPoints);
+
+            tbody.innerHTML = stats.map((item, idx) => {
+                let rankMedal = `<b>#${idx + 1}</b>`;
+                let badgeHonor = `<span class="badge badge-priority-عادي">عضو مجتهد</span>`;
+
+                if(idx === 0) {
+                    rankMedal = `<i class="fa-solid fa-medal rank-medal rank-1"></i>`;
+                    badgeHonor = `<span class="badge badge-priority-مرتفع" style="background:#fff3cd; color:#856404;">🥇 بطل الشهر (Top IT)</span>`;
+                } else if(idx === 1) {
+                    rankMedal = `<i class="fa-solid fa-medal rank-medal rank-2"></i>`;
+                    badgeHonor = `<span class="badge badge-info">🥈 المركز الثاني</span>`;
+                } else if(idx === 2) {
+                    rankMedal = `<i class="fa-solid fa-medal rank-medal rank-3"></i>`;
+                    badgeHonor = `<span class="badge badge-success">🥉 المركز الثالث</span>`;
+                }
+
+                return `
+                    <tr>
+                        <td>${rankMedal}</td>
+                        <td><strong>${item.engineer}</strong> ${item.role === 'ADMIN' ? '<small style="color:#0d6efd">(Admin)</small>' : ''}</td>
+                        <td><b style="color:var(--success-color);">${item.completedTasks}</b> تاسك</td>
+                        <td><b>${item.logsCount}</b> حركة</td>
+                        <td><b style="font-size:16px; color:var(--primary-color);">${item.totalPoints}</b> نقطة</td>
+                        <td>${badgeHonor}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    </script>
+</body>
+</html>

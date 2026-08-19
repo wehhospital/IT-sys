@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سجل الحركات والصيانة - المستشفى الوطني للعيون</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <i class="fa-solid fa-hospital-user fa-2x"></i>
+            <div><h1>المستشفى الوطني للعيون</h1><p>نظام إدارة التذاكر والبونص للـ IT</p></div>
+        </div>
+        <div class="nav-tabs-menu">
+            <a href="index.html" class="nav-tab-btn"><i class="fa-solid fa-ticket"></i> التذاكر والتاسكات</a>
+            <a href="logs.html" class="nav-tab-btn active"><i class="fa-solid fa-history"></i> سجل الحركات والصيانة</a>
+            <a href="audit.html" class="nav-tab-btn admin-only"><i class="fa-solid fa-clock-rotate-left"></i> سجل الأحداث (Audit Log)</a>
+            <a href="leaderboard.html" class="nav-tab-btn"><i class="fa-solid fa-trophy"></i> البونص والإحصائيات 🏆</a>
+        </div>
+        <div class="user-panel">
+            <a href="users.html" class="btn btn-sm btn-warning admin-only"><i class="fa-solid fa-users-gear"></i> إدارة الموظفين</a>
+            <div class="notif-bell-wrapper" onclick="toggleNotifDropdown(event)">
+                <i class="fa-solid fa-bell"></i><span class="notif-badge" id="notifCount">0</span>
+                <div class="notif-dropdown" id="notifDropdown">
+                    <div class="notif-header"><span>الإشعارات</span><small onclick="clearNotifications()" style="color:red; cursor:pointer;">مسح</small></div>
+                    <div id="notifItemsContainer"></div>
+                </div>
+            </div>
+            <div style="font-size:13px;"><span id="currentUserNameDisplay" style="font-weight:bold;">-</span><button onclick="handleLogout()" class="btn-logout" style="margin-right:8px;"><i class="fa-solid fa-power-off"></i> خروج</button></div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="print-only print-header">
+            <div class="print-header-top">
+                <div class="print-logo"><h2>المستشفى الوطني للعيون</h2><p>إدارة تكنولوجيا المعلومات (IT Department)</p></div>
+                <div class="print-title-box"><h3>تقرير صيانة وحركات IT الرسمية</h3><p>تاريخ الاستخراج: <span class="printDateStr"></span></p></div>
+            </div>
+        </div>
+
+        <div class="logs-main-grid">
+            <div class="card">
+                <h2><i class="fa-solid fa-plus-circle"></i> تسجيل حركة جديد</h2>
+                <form id="logForm" onsubmit="handleSaveLog(event)">
+                    <div class="form-group">
+                        <label>اسم المهندس / الفني <span style="color:red;">*</span></label>
+                        <select id="logEngineerName" class="form-control" style="width:100%;" required>
+                            <option value="">اختر المهندس...</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>الفرع <span style="color:red;">*</span></label>
+                        <select id="logBranchName" class="form-control" style="width:100%;" onchange="updateLogFloors()" required>
+                            <option value="">اختر الفرع...</option>
+                            <option value="فرع الثورة">فرع الثورة</option>
+                            <option value="فرع الحجاز">فرع الحجاز</option>
+                            <option value="فرع الغردقة">فرع الغردقة</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>الدور (اختياري)</label>
+                        <select id="logFloorName" class="form-control" style="width:100%;" disabled><option value="">اختر الفرع أولاً...</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>المكان / العيادة (اختياري)</label>
+                        <input type="text" id="logClinicName" class="form-control" placeholder="عيادة 2" style="width:100%;">
+                    </div>
+                    <div class="form-group">
+                        <label>نوع الحركة / القطعة <span style="color:red;">*</span></label>
+                        <select id="logActionType" class="form-control" style="width:100%;" required>
+                            <option value="">اختر الحركة...</option>
+                            <option value="تغيير حبر طابعة">تغيير حبر طابعة</option>
+                            <option value="تغيير درام طابعة">تغيير درام طابعة</option>
+                            <option value="تغيير سلك تليفون">تغيير سلك تليفون</option>
+                            <option value="تغيير كابل شبكة">تغيير كابل شبكة</option>
+                            <option value="صيانة كمبيوتر">صيانة كمبيوتر</option>
+                            <option value="حل / مشكلة">حل / مشكلة</option>
+                            <option value="دمج">دمج</option>
+                            <option value="أخرى">أخرى</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>ملاحظات (اختياري)</label>
+                        <textarea id="logNotes" class="form-control" rows="2" style="width:100%;"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;"><i class="fa-solid fa-save"></i> حفظ البيانات</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-history"></i> سجل الصيانة والحركات</h2>
+                    <div class="btn-group">
+                        <button class="btn btn-sm btn-success" onclick="exportLogsExcel()"><i class="fa-solid fa-file-excel"></i> تصدير Excel (.xlsx)</button>
+                        <button onclick="triggerPrint()" class="btn btn-sm btn-secondary"><i class="fa-solid fa-print"></i> طباعة تقرير رسمى</button>
+                    </div>
+                </div>
+                <div class="form-group search-box" style="margin-bottom:15px;">
+                    <input type="text" id="logSearchInput" class="form-control" style="width:100%;" placeholder="🔍 بحث..." oninput="renderLogs()">
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>الوقت والتاريخ</th>
+                                <th>المهندس</th>
+                                <th>الفرع</th>
+                                <th>المكان</th>
+                                <th>الحركة</th>
+                                <th>ملاحظات</th>
+                                <th class="no-print">إجراء</th>
+                            </tr>
+                        </thead>
+                        <tbody id="logsTableBody"></tbody>
+                    </table>
+                </div>
+                <div class="print-only print-footer">
+                    <div class="signatures-grid"><div class="sig-item"><p>اعتماد / مدير قسم الـ IT</p><div class="sig-line"></div></div></div>
+                    <p class="print-system-note">تم استخراج هذا التقرير آلياً من نظام إدارة الـ IT - المستشفى الوطني للعيون</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="shared.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            renderLogsEngineersSelect();
+            renderLogs();
+        });
+
+        function renderLogsEngineersSelect() {
+            const select = document.getElementById('logEngineerName');
+            if(select) {
+                select.innerHTML = '<option value="">اختر المهندس...</option>' + users.map(u => `<option value="${u.name}">${u.name}</option>`).join('');
+            }
+        }
+
+        function updateLogFloors() {
+            const branch = document.getElementById('logBranchName').value;
+            const floorSelect = document.getElementById('logFloorName');
+            floorSelect.innerHTML = '<option value="">اختر الدور...</option>';
+            if(branch && BRANCH_FLOORS[branch]) {
+                BRANCH_FLOORS[branch].forEach(f => {
+                    const opt = document.createElement('option');
+                    opt.value = f; opt.textContent = f;
+                    floorSelect.appendChild(opt);
+                });
+                floorSelect.disabled = false;
+            } else { floorSelect.disabled = true; }
+        }
+
+        function handleSaveLog(e) {
+            e.preventDefault();
+            playSuccessSound();
+
+            const now = new Date();
+            const dateTimeString = now.toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+            const newLog = {
+                id: Date.now(),
+                engineer: document.getElementById('logEngineerName').value,
+                branch: document.getElementById('logBranchName').value,
+                floor: document.getElementById('logFloorName').value || '',
+                clinic: document.getElementById('logClinicName').value || '',
+                action: document.getElementById('logActionType').value,
+                notes: document.getElementById('logNotes').value || '',
+                dateTime: dateTimeString
+            };
+
+            logs.unshift(newLog);
+            localStorage.setItem('hospital_it_logs', JSON.stringify(logs));
+            logSystemActivity('تسجيل حركة جديدة', `قام بتسجيل حركة (${newLog.action}) لم. ${newLog.engineer} في ${newLog.branch}`);
+
+            renderLogs();
+            document.getElementById('logForm').reset();
+            document.getElementById('logFloorName').disabled = true;
+            Swal.fire({ icon: 'success', title: 'تم التسجيل بنجاح', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
+        }
+
+        function renderLogs() {
+            const tbody = document.getElementById('logsTableBody');
+            const term = document.getElementById('logSearchInput').value.toLowerCase();
+
+            let filtered = logs.filter(log => 
+                log.engineer.toLowerCase().includes(term) ||
+                (log.branch && log.branch.toLowerCase().includes(term)) ||
+                (log.clinic && log.clinic.toLowerCase().includes(term)) ||
+                log.action.toLowerCase().includes(term)
+            );
+
+            if (filtered.length === 0) { tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:25px; color:#888;">لا توجد سجلات</td></tr>`; return; }
+
+            tbody.innerHTML = filtered.map(log => `
+                <tr>
+                    <td><small style="color: #444;">${log.dateTime}</small></td>
+                    <td><strong>${log.engineer}</strong></td>
+                    <td><span class="badge badge-branch">${log.branch || '-'}</span></td>
+                    <td>${log.floor || log.clinic ? `${log.floor} ${log.clinic}` : '-'}</td>
+                    <td><span class="badge badge-info">${log.action}</span></td>
+                    <td><small>${log.notes || '-'}</small></td>
+                    <td class="no-print"><button class="btn-action btn-delete" onclick="deleteLog(${log.id})"><i class="fa-solid fa-trash"></i></button></td>
+                </tr>
+            `).join('');
+        }
+
+        function deleteLog(id) {
+            const l = logs.find(x => x.id === id);
+            Swal.fire({ title: 'حذف الحقل؟', icon: 'warning', showCancelButton: true, confirmColor: '#dc3545', confirmButtonText: 'احذف' }).then(res => {
+                if(res.isConfirmed) {
+                    if(l) logSystemActivity('حذف حركة صيانة', `قام بحذف سجل حركة (${l.action}) لم. ${l.engineer}`);
+                    logs = logs.filter(x => x.id !== id);
+                    localStorage.setItem('hospital_it_logs', JSON.stringify(logs));
+                    renderLogs();
+                }
+            });
+        }
+
+        function triggerPrint() {
+            if(logs.length === 0) return Swal.fire('تنبيه', 'لا توجد بيانات!', 'info');
+            document.querySelectorAll('.printDateStr').forEach(el => el.innerText = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
+            window.print();
+        }
+
+        function exportLogsExcel() {
+            if(logs.length === 0) return Swal.fire('تنبيه', 'لا توجد بيانات!', 'info');
+            const data = logs.map(log => ({ "التاريخ والوقت": log.dateTime, "المهندس": log.engineer, "الفرع": log.branch, "المكان": `${log.floor} - ${log.clinic}`, "الحركة": log.action, "الملاحظات": log.notes }));
+            const ws = XLSX.utils.json_to_sheet(data); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "سجل الصيانة");
+            XLSX.writeFile(wb, `سجل_صيانة_IT_${new Date().toISOString().slice(0,10)}.xlsx`);
+        }
+    </script>
+</body>
+</html>
